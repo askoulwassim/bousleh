@@ -39,7 +39,7 @@ export function unwrapBousleh(result: unknown): Unwrapped {
 
 /**
  * Events from the Google Calendar connector's list_events, whatever envelope it uses (`events`,
- * `items` or a bare list). Declined and cancelled events are left out.
+ * `items` or a bare list), with each event's end when it has one. Declined and cancelled events are left out.
  */
 export function normalizeCalendar(payload: unknown): CalendarEvent[] {
   let list: unknown = payload;
@@ -66,9 +66,16 @@ export function normalizeCalendar(payload: unknown): CalendarEvent[] {
       }
     }
     if (raw.allDay === true || raw.all_day === true) allDay = true;
+    const endRaw = raw.end ?? raw.endTime ?? raw.end_time;
+    const end =
+      typeof endRaw === 'string' && !/^\d{4}-\d{2}-\d{2}$/.test(endRaw)
+        ? endRaw
+        : isObject(endRaw) && typeof endRaw.dateTime === 'string'
+          ? endRaw.dateTime
+          : undefined;
     const title = raw.summary ?? raw.title ?? raw.name;
     if (!when || typeof title !== 'string' || title.trim() === '') continue;
-    out.push({ title: title.trim(), start: when, allDay });
+    out.push({ title: title.trim(), start: when, ...(end && !allDay ? { end } : {}), allDay });
   }
   return out;
 }

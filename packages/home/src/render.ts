@@ -37,6 +37,8 @@ export interface UiState {
   stamp: string;
   filter: string;
   docsOpen: boolean;
+  /** Today's finished meetings shown in full, under their "Earlier today" line. */
+  pastOpen: boolean;
   /** Section-level problems, by tool: the error code. */
   errors: Record<string, string>;
   /** The Bousleh server asked for approval: show the one button that asks. */
@@ -77,6 +79,7 @@ export function initialUi(): UiState {
     stamp: '',
     filter: 'all',
     docsOpen: false,
+    pastOpen: false,
     errors: {},
     approval: false,
     done: {},
@@ -200,9 +203,15 @@ function desktop(vm: ViewModel, ui: UiState): string {
   return `${head}${banner(ui)}${focusStrip(vm.focus, ui)}${meetingsRow(vm.meetings, ui)}${vm.columns.length ? strata(vm, ui) : emptyCard(ui)}${legend()}${horizon(vm, ui)}${footer(ui)}`;
 }
 
-/** Today's meetings under First: Brief me answers here, Prep with Counsel opens Claude. Nothing on a day with none. */
-function meetingsRow(rows: MeetingRowVM[] | undefined, ui: UiState): string {
+/**
+ * Today's meetings under First: Brief me answers here, Prep with Counsel opens Claude. The ones that
+ * are over (notes filed, or their time has passed) fold into one "Earlier today" line, opened on a
+ * press. Nothing on a day with none.
+ */
+export function meetingsRow(rows: MeetingRowVM[] | undefined, ui: UiState): string {
   if (!rows?.length) return '';
+  const past = rows.filter((m) => m.past === true);
+  const ahead = rows.filter((m) => m.past !== true);
   const row = (m: MeetingRowVM) => {
     const brief = m.ask
       ? `${whereTag(ui.reach.ask ? 'here' : 'copy')}<button class="btn2 sm" type="button" data-ask="${esc(m.ask)}" data-prompt="${esc(m.ask)}">Brief me</button>`
@@ -212,7 +221,16 @@ function meetingsRow(rows: MeetingRowVM[] | undefined, ui: UiState): string {
       : '';
     return `<div class="mt-row${m.held ? ' held' : ''}"><span class="mono mt-time">${esc(m.time)}</span><span class="mt-b"><span class="mt-t trunc">${esc(m.title)}</span><span class="eb sm">${esc(m.sub)}</span></span><span class="mt-a">${brief}${prep}</span></div>`;
   };
-  return `<section class="card mts" aria-label="Today's meetings">${rows.map(row).join('')}</section>`;
+  const small = (m: MeetingRowVM) =>
+    `<div class="mt-row mt-past"><span class="mono mt-time">${esc(m.time)}</span><span class="mt-t trunc">${esc(m.title)}</span><span class="eb sm">${esc(m.sub)}</span></div>`;
+  let fold = '';
+  if (past.length) {
+    const filed = past.filter((m) => m.held).length;
+    const count = `${past.length} ${past.length === 1 ? 'meeting' : 'meetings'}${filed ? ` · ${filed} with notes filed` : ''}`;
+    const label = ahead.length ? 'Earlier today' : 'Done for today';
+    fold = `<button class="mt-fold" type="button" data-action="meetings-past" aria-expanded="${ui.pastOpen}"><span class="eb">${label}</span><span class="mt-fold-n">${esc(count)}</span><span class="mt-fold-c" aria-hidden="true">${ui.pastOpen ? '−' : '+'}</span></button>${ui.pastOpen ? past.map(small).join('') : ''}`;
+  }
+  return `<section class="card mts${ahead.length ? '' : ' mts-done'}" aria-label="Today's meetings">${ahead.map(row).join('')}${fold}</section>`;
 }
 
 /**

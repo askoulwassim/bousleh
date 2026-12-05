@@ -1225,6 +1225,44 @@ p {
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+/* Today's finished meetings: one quiet line, opened on a press into compact rows. */
+.mt-fold {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 18px;
+  background: none;
+  border: 0;
+  color: var(--bsl-muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.mt-row + .mt-fold {
+  border-top: 1px solid var(--bsl-line);
+}
+.mt-fold-n {
+  flex: 1;
+}
+.mt-fold-c {
+  font-size: 15px;
+  line-height: 1;
+}
+.mt-row.mt-past {
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  padding: 6px 18px;
+  opacity: 0.6;
+  border-top: 0;
+}
+.mt-past .mt-t {
+  font-weight: 400;
+  font-size: 13px;
+}
+.mt-past:last-child {
+  padding-bottom: 10px;
+}
 
 /* The rail's side panel: Ask, Tune now, Health. 440 px beside Home. */
 body.side-open #app {

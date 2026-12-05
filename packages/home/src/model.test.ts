@@ -4,6 +4,7 @@ import {
   abbreviate,
   buildViewModel,
   clockDays,
+  meetingOver,
   meetingRows,
   mergeMeetings,
   needsAltitude,
@@ -264,7 +265,7 @@ describe('buildViewModel', () => {
     expect(vm.hero).toEqual({ needs: 1, altitude: 100, band: 'at 100 ft' });
     expect(vm.readouts.map((r) => [r.label, r.value, r.tone])).toEqual([
       ['Owed me', '1', 'fg'],
-      ['Meetings', '0', 'zero'],
+      ['Meetings left', '0', 'zero'],
       ['Inbox', '3', 'needs'],
       ['Touch due', 'Clear', 'accent'],
       ['Next due', 'Nov 6', 'fg'],
@@ -593,13 +594,64 @@ describe('where launchers go (v0.2)', () => {
       book,
     );
     expect(rows.map(({ ask: _a, prompt: _p, ...r }) => r)).toEqual([
-      { title: 'Harbor weekly', time: '14:00', sub: 'Prep filed', held: false },
-      { title: '1:1 Rowan Vale', time: '16:00', sub: 'On your calendar', held: false },
-      { title: 'Standup', time: 'Today', sub: 'Notes filed', held: true },
+      { title: 'Harbor weekly', time: '14:00', sub: 'Prep filed', held: false, past: false },
+      { title: '1:1 Rowan Vale', time: '16:00', sub: 'On your calendar', held: false, past: false },
+      { title: 'Standup', time: 'Today', sub: 'Notes filed', held: true, past: true },
     ]);
     expect(book.byKey[rows[0]?.ask ?? '']).toBe('Brief me for "Harbor weekly"');
     expect(book.byKey[rows[1]?.prompt ?? '']).toBe('Counsel: prep me for "1:1 Rowan Vale" (Today 16:00).');
     expect(rows[2]?.ask).toBeUndefined();
     expect(rows[2]?.prompt).toBeUndefined();
+  });
+
+  it('marks a meeting over once its notes are filed or its time has passed, and drops its buttons', () => {
+    const book = new PromptBook();
+    const at = new Date(2026, 9, 25, 15, 0); // 15:00 local
+    const rows = meetingRows(
+      [
+        // Ended at 09:00 by the calendar's end time.
+        { title: 'Early sync', at: '2026-10-25T08:30:00', end: '2026-10-25T09:00:00', when: 'Today 08:30', planned: false },
+        // No end: taken as an hour, so over by 14:00.
+        { title: 'Harbor weekly', at: '2026-10-25T13:00:00', when: 'Today 13:00', planned: true },
+        // Under way: started at 14:30, ends at 15:30.
+        { title: 'Design crit', at: '2026-10-25T14:30:00', end: '2026-10-25T15:30:00', when: 'Today 14:30', planned: false },
+        // Still ahead.
+        { title: '1:1 Rowan Vale', at: '2026-10-25T16:00:00', when: 'Today 16:00', planned: false },
+        // Notes filed for later today: over, whatever the clock says.
+        { title: 'Atlas review', at: '2026-10-25T17:00:00', when: 'Today 17:00', planned: false, held: true },
+        // Date only, no notes yet: not over until the day is.
+        { title: 'Standup', at: '2026-10-25', when: 'Today', planned: false },
+      ],
+      at,
+      book,
+    );
+    expect(rows.map((r) => [r.title, r.sub, r.past, r.ask !== undefined])).toEqual([
+      ['Early sync', 'Ended', true, false],
+      ['Harbor weekly', 'Ended', true, false],
+      ['Design crit', 'On your calendar', false, true],
+      ['1:1 Rowan Vale', 'On your calendar', false, true],
+      ['Atlas review', 'Notes filed', true, false],
+      ['Standup', 'On your calendar', false, true],
+    ]);
+    expect(meetingOver({ title: 'x', at: '2026-10-25T14:00:00', when: '', planned: false }, at)).toBe(true);
+    expect(meetingOver({ title: 'x', at: '2026-10-25T14:30:00', when: '', planned: false }, at)).toBe(false);
+  });
+
+  it('counts only the meetings still ahead in the header', () => {
+    const late = new Date(2026, 9, 25, 18, 0);
+    const vm = buildViewModel(
+      {
+        calendar: [
+          { title: 'Morning sync', start: '2026-10-25T09:00:00', end: '2026-10-25T09:30:00', allDay: false },
+          { title: 'Evening call', start: '2026-10-25T19:00:00', end: '2026-10-25T19:30:00', allDay: false },
+        ],
+      },
+      late,
+    );
+    expect(vm.readouts.find((r) => r.label === 'Meetings left')?.value).toBe('1');
+    expect(vm.meetings?.map((m) => [m.title, m.past])).toEqual([
+      ['Morning sync', true],
+      ['Evening call', false],
+    ]);
   });
 });

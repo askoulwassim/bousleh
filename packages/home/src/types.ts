@@ -20,6 +20,8 @@ export interface CalendarEvent {
   title: string;
   /** A date-time, or a date for an all-day event. */
   start: string;
+  /** When it ends, a date-time; absent when the calendar didn't say. */
+  end?: string;
   allDay: boolean;
 }
 
@@ -168,6 +170,8 @@ export interface MeetingVM {
   when: string;
   /** Sort key: a date-time or a date. */
   at: string;
+  /** When it ends, a date-time, from the calendar. */
+  end?: string;
   planned: boolean;
   /** Already happened and filed with its notes (status held): nothing left to prep. */
   held?: boolean;
@@ -209,9 +213,11 @@ export interface MeetingRowVM {
   title: string;
   /** "14:00", or "Today" for one filed with a date only. */
   time: string;
-  /** "Prep filed", "Notes filed" or "On your calendar". */
+  /** "Prep filed", "Notes filed", "On your calendar" or "Ended". */
   sub: string;
   held: boolean;
+  /** Over: its notes are filed, or its time has passed. Home folds these into one line. Absent in older snapshots. */
+  past?: boolean;
   /** Brief me (Here): Ask question key. Absent for a meeting already held. */
   ask?: string;
   /** Prep with Counsel (In Claude): prompt key. Absent for a meeting already held. */

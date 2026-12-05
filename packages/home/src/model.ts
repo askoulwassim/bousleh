@@ -146,7 +146,14 @@ export function mergeMeetings(filed: Pulse['meetings'], calendar: CalendarEvent[
   for (const event of calendar ?? []) {
     if (event.allDay) continue;
     const at = parseWhen(event.start);
-    out.push({ title: event.title, at: event.start, when: whenLabel(event.start, now), planned: false, key: at?.getTime() ?? null });
+    out.push({
+      title: event.title,
+      at: event.start,
+      ...(event.end ? { end: event.end } : {}),
+      when: whenLabel(event.start, now),
+      planned: false,
+      key: at?.getTime() ?? null,
+    });
   }
   for (const meeting of filed) {
     const at = parseWhen(meeting.held_at);
@@ -390,8 +397,10 @@ export function buildViewModel(src: Sources, now: Date): ViewModel {
     readouts.push({ label: 'Owed me', value: String(owed), tone: owed === 0 ? 'zero' : 'fg', phone: false });
   } else readouts.push(missing('Owed me'));
   if (pulse || src.calendar) {
-    readouts.push({ label: 'Meetings', value: String(meetings.length), tone: meetings.length === 0 ? 'zero' : 'fg', phone: false });
-  } else readouts.push(missing('Meetings'));
+    // Only the ones still ahead (or under way): a finished meeting doesn't hang in the count.
+    const left = meetings.filter((m) => !meetingOver(m, now)).length;
+    readouts.push({ label: 'Meetings left', value: String(left), tone: left === 0 ? 'zero' : 'fg', phone: false });
+  } else readouts.push(missing('Meetings left'));
   if (pulse) {
     const waiting = pulse.inbox.waiting + pulse.inbox.queued;
     readouts.push({
@@ -663,18 +672,39 @@ export function focusOf(pulse: Pulse, now: Date, book: PromptBook, nameOf: (slug
   };
 }
 
-/** Today's meetings for the row under First: Brief me answers here, Prep with Counsel opens Claude. */
+/** A meeting with no end on the calendar is taken to last this long. */
+const ASSUMED_MINUTES = 60;
+
+/**
+ * Over: filed with its notes (held), or its time has passed (its end, else its start plus an hour).
+ * One filed with a date only and no notes yet isn't over until the day is.
+ */
+export function meetingOver(m: MeetingVM, now: Date): boolean {
+  if (m.held) return true;
+  if (isDateOnly(m.at)) return false;
+  const end = m.end ? parseWhen(m.end) : null;
+  const start = parseWhen(m.at);
+  const until = end ?? (start ? new Date(start.getTime() + ASSUMED_MINUTES * 60_000) : null);
+  return until !== null && until.getTime() <= now.getTime();
+}
+
+/**
+ * Today's meetings for the row under First: Brief me answers here, Prep with Counsel opens Claude.
+ * A meeting that's over (notes filed, or its time has passed) has nothing left to prep: no buttons,
+ * and Home folds it into the "Earlier today" line.
+ */
 export function meetingRows(meetings: MeetingVM[], now: Date, book: PromptBook): MeetingRowVM[] {
   return meetings.map((m) => {
     const at = parseWhen(m.at);
     const held = m.held === true;
-    // A meeting already held has nothing left to prep: no buttons.
+    const past = meetingOver(m, now);
     return {
       title: m.title,
       time: at && !isDateOnly(m.at) ? clock(at) : 'Today',
-      sub: held ? 'Notes filed' : m.planned ? 'Prep filed' : 'On your calendar',
+      sub: held ? 'Notes filed' : past ? 'Ended' : m.planned ? 'Prep filed' : 'On your calendar',
       held,
-      ...(held
+      past,
+      ...(past
         ? {}
         : { ask: book.add(questions.meeting(m.title)), prompt: book.add(prompts.counselMeeting(m.title, whenLabel(m.at, now))) }),
     };

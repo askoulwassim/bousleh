@@ -323,6 +323,10 @@ function onAction(action: string, target: HTMLElement): void {
       ui.docsOpen = !ui.docsOpen;
       schedule();
       break;
+    case 'meetings-past':
+      ui.pastOpen = !ui.pastOpen;
+      schedule();
+      break;
     case 'drop':
       // The phone's Drop: a prompt for the Drop skill, finished in the box, then copied.
       openSheet('Drop', prompts.drop(), true);
@@ -454,6 +458,11 @@ async function boot(): Promise<void> {
   }
   for (const [key, tool, input] of READS) unwatch.push(watchRead(key, tool, input));
   watchCalendar();
+  // Time moves on with no new data: repaint each minute so a meeting folds away when it ends.
+  // paint() only touches the page when the HTML changed.
+  window.setInterval(() => {
+    if (ui.mode === 'live') schedule();
+  }, 60_000);
 }
 
 void boot();

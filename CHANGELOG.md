@@ -5,6 +5,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## Unreleased
 
 ### Changed
+- Capture files fewer small follow-ups that end up dropped. It keeps a minor commitment when something concrete changes hands (a transcript sent, access fixed, someone added to a channel), and leaves out conversations with nothing to hand over ("talk to Rowan when she's back"), things owed to you that you aren't waiting on, both sides of one exchange, and steps inside work that's already tracked. A commitment between two other people stays out even on work you're part of, and Gemini's notes naming two different owners get queued as "is this yours?".
+- Home folds today's finished meetings away. A meeting whose notes are filed, or whose time has passed (its calendar end, else an hour after it starts), loses its buttons and moves into one "Earlier today" line that opens on a press ("Done for today" once every meeting is over). The header counts "Meetings left", and Home repaints each minute so a meeting folds when it ends.
 - The Friday tune-up keeps to your data and this Mac's setup. It still fixes safe noise and queues judgment calls (duplicates, stale commitments and plans), and it now checks the setup read-only with `scripts/setup-mac.sh --check`. It no longer edits the repo, runs `git`, `gh` or `pnpm`, or opens pull requests: changes to Bousleh are yours, by hand. Home's Tune now allows only the Bousleh tools and that check, and disallows edits, git, gh and pnpm outright. Rerun `scripts/setup-mac.sh` and press Enter on the finish prompt so the Friday task gets its new prompt.
 
 ## 0.2.0 (2026-11-27)
