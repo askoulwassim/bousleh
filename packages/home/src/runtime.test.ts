@@ -4,7 +4,7 @@ import { esc } from './escape.js';
 import { reachOf } from './launch.js';
 import { buildViewModel } from './model.js';
 import { askHtml, firstLaunchHtml, healthRows, logHtml } from './panels.js';
-import { actRow, initialUi, renderPage, routeAttrs, type UiState, whereOf, whereTag } from './render.js';
+import { actRow, initialUi, meetingsRow, renderPage, routeAttrs, type UiState, whereOf, whereTag } from './render.js';
 import { hashView, readSnapshot, SNAPSHOT_MAX_BYTES, shouldWrite, snapshotDoc } from './snapshot.js';
 import { calendarArgs, normalizeCalendar, unwrapBousleh } from './sources.js';
 import { tokensCss } from './tokens.js';
@@ -54,6 +54,16 @@ describe('calendar', () => {
       { title: 'Offsite', start: '2026-10-25', allDay: true },
     ]);
     expect(normalizeCalendar([{ title: 'Bare', startTime: '2026-10-25T09:00:00' }])).toHaveLength(1);
+    // The end rides along when the calendar gives a time for it; an all-day event never has one.
+    expect(
+      normalizeCalendar([
+        { summary: 'Timed', start: { dateTime: '2026-10-25T10:00:00Z' }, end: { dateTime: '2026-10-25T10:30:00Z' } },
+        { summary: 'All day', start: { date: '2026-10-25' }, end: { date: '2026-10-26' } },
+      ]),
+    ).toEqual([
+      { title: 'Timed', start: '2026-10-25T10:00:00Z', end: '2026-10-25T10:30:00Z', allDay: false },
+      { title: 'All day', start: '2026-10-25', allDay: true },
+    ]);
     expect(normalizeCalendar('nonsense')).toEqual([]);
   });
 
@@ -393,5 +403,36 @@ describe('dictation note in Capture', async () => {
   });
   it('says nothing while dictation is available', () => {
     expect(dictationNote(true, null)).toBe('');
+  });
+});
+
+describe("today's meetings", () => {
+  const rows = [
+    { title: 'Early <b>sync</b>', time: '08:30', sub: 'Ended', held: false, past: true },
+    { title: 'Atlas review', time: '11:00', sub: 'Notes filed', held: true, past: true },
+    { title: '1:1 Rowan Vale', time: '16:00', sub: 'On your calendar', held: false, past: false, ask: 'a1', prompt: 'p1' },
+  ];
+
+  it('folds the meetings that are over into one line, closed until pressed', () => {
+    const closed = meetingsRow(rows, ui());
+    expect(closed).toContain('1:1 Rowan Vale');
+    expect(closed).toContain('Earlier today');
+    expect(closed).toContain('2 meetings · 1 with notes filed');
+    expect(closed).toContain('data-action="meetings-past" aria-expanded="false"');
+    expect(closed).not.toContain('Atlas review');
+    const open = meetingsRow(rows, ui({ pastOpen: true }));
+    expect(open).toContain('aria-expanded="true"');
+    expect(open).toContain('Atlas review');
+    expect(open).toContain('Early &lt;b&gt;sync&lt;/b&gt;');
+  });
+
+  it('says the day is done when every meeting is over, and draws nothing on a day with none', () => {
+    const done = meetingsRow(
+      rows.filter((r) => r.past),
+      ui(),
+    );
+    expect(done).toContain('Done for today');
+    expect(done).toContain('mts-done');
+    expect(meetingsRow([], ui())).toBe('');
   });
 });
